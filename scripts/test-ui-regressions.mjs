@@ -48,7 +48,7 @@ const beginDemo = section('async function beginTrainingDemo(', '\nasync function
 const nextDemo = section('async function nextTrainingDemoMove(', '\nasync function trainingDemoMove');
 const demoMove = section('async function trainingDemoMove(', '\nfunction cancelTrainingDemo');
 assert.match(beginDemo, /await nextTrainingDemoMove\(\)/);
-assert.match(nextDemo, /const side=G\.g\.turn\(\)/);
+assert.match(nextDemo, /const side=game\.turn\(\)/);
 assert.doesNotMatch(demoMove, /G\.g\.move\(\{from:reply/);
 assert.match(demoMove, /if\(suggestNext\)await nextTrainingDemoMove\(\)/);
 
