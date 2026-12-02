@@ -50,7 +50,7 @@ const demoMove = section('async function trainingDemoMove(', '\nfunction cancelT
 assert.match(beginDemo, /await nextTrainingDemoMove\(\)/);
 assert.match(nextDemo, /const side=game\.turn\(\)/);
 assert.doesNotMatch(demoMove, /G\.g\.move\(\{from:reply/);
-assert.match(demoMove, /if\(suggestNext\)await nextTrainingDemoMove\(\)/);
+assert.match(demoMove, /if\(suggestNext&&mode==='train'&&R\.demo===demo&&G\.g===game\)await nextTrainingDemoMove\(\)/);
 
 // The explanation panel scrolls internally instead of pushing the board.
 assert.match(html, /#coachMessage\{[^}]*max-height:[^}]*overflow-y:auto/s);
