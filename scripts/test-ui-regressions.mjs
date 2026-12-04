@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 
 const html = fs.readFileSync('index.html', 'utf8');
-assert.doesNotMatch(html, /!G\\.g\\.history\\(\\)\\.length===0/, 'Level-test welcome message must use a direct empty-history comparison');
+assert.doesNotMatch(html, /!G\.g\.history\(\)\.length===0/, 'Level-test welcome message must use a direct empty-history comparison');
 const prepare = fs.readFileSync('scripts/prepare-www.js', 'utf8');
 
 function section(start, end) {
