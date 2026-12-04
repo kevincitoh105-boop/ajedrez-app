@@ -254,7 +254,15 @@ const tryEngine=f=>new Promise(res=>{let w;try{w=new Worker('engine/'+f)}catch(e
  const t=setTimeout(()=>{engErr=f+': sin respuesta';w.terminate();res(null)},12000);
  w.onerror=e=>{clearTimeout(t);engErr=f+': '+(e.message||'no cargó');w.terminate();res(null)};
  w.onmessage=e=>{if(String(e.data).includes('uciok')){clearTimeout(t);res(w)}};w.postMessage('uci')});
-async function initEngine(){for(const f of CAND){const w=await tryEngine(f);if(w){sf=w;engName='Stockfish ('+f+')';w.onerror=()=>{sf=null;engName='básico'};w.onmessage=e=>line(String(e.data));break}}setEng()}
+async function initEngine(){
+ let list=CAND;
+ try{const r=await fetch('engine/engine.json');if(r.ok){const j=await r.json();if(j&&j.js)list=[j.js,...CAND.filter(x=>x!==j.js)]}}catch(e){}
+ for(const f of list){
+  const w=await tryEngine(f);
+  if(w){sf=w;engName='Stockfish ('+f+')';w.onerror=()=>{sf=null;engName='basico'};w.onmessage=e=>line(String(e.data));break}
+ }
+ setEng();
+}
 const EP=initEngine();
 const setEng=()=>$('#eng').textContent='Motor: '+engName+(sf||!engErr?'':' · '+engErr);
 function line(l){const m=l.match(/score (cp|mate) (-?\d+)/);if(m)score=m[1]==='cp'?+m[2]:(+m[2]>0?1000:-1000);
@@ -268,10 +276,24 @@ function nm(c,d,a,b){if(c.isCheckmate())return -9999-d;if(c.isDraw())return 0;if
 function mini(fen,lvl){const c=new Chess(fen);if(!c.moves().length)return{best:'(none)',score:0};const d=lvl<4?1:lvl<14?2:3,n=lvl<14?(14-lvl)*12:0;let best=null,bv=-1e9;
  for(const x of c.moves({verbose:true})){c.move(x);const v=-nm(c,d-1,-1e9,1e9)+Math.random()*n;c.undo();if(v>bv){bv=v;best=x}}
  return{best:best.from+best.to+(best.promotion||''),score:Math.round(bv)}}
-async function ask(fen,go,lvl){await EP;
- if(!sf){await new Promise(r=>setTimeout(r,40));return mini(fen,lvl)}
- return new Promise(res=>{score=0;cur=res;sf.postMessage('setoption name Skill Level value '+lvl);sf.postMessage('position fen '+fen);sf.postMessage('go '+go);
-  setTimeout(()=>{if(cur===res){cur=null;res(mini(fen,lvl))}},25000)})}
+let askQueue=Promise.resolve();
+function ask(fen,go,lvl){
+ const job=askQueue.then(async()=>{
+  await EP;
+  if(!sf){await new Promise(r=>setTimeout(r,40));return mini(fen,lvl)}
+  return new Promise(res=>{
+   score=0;
+   let finished=false;
+   const timer=setTimeout(()=>{if(finished)return;finished=true;cur=null;try{sf.postMessage('stop')}catch(e){}res(mini(fen,lvl))},25000);
+   cur=r=>{if(finished)return;finished=true;clearTimeout(timer);res(r)};
+   sf.postMessage('setoption name Skill Level value '+lvl);
+   sf.postMessage('position fen '+fen);
+   sf.postMessage('go '+go);
+  });
+ });
+ askQueue=job.catch(()=>{});
+ return job;
+}
 /* ---------- UI ---------- */
 let activeLanguage='es',statusSource='';const translationTextNodes=new WeakMap();
 const TRANSLATIONS={
