@@ -243,6 +243,8 @@ const T={c:new Chess(),m:[],i:0,startFen:new Chess().fen(),branch:false,lesson:0
 const R={items:[],index:0,current:null,revealed:false,currentFailed:false,resumeFailed:false,demo:null};
 const A={previewFen:null,previewText:'',previewSel:null,previewPm:null,previewMove:null,previewId:null,review:null};
 const modeGames={play:null,local:null};
+const readJSON=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}};
+const readArray=k=>{const v=readJSON(k,[]);return Array.isArray(v)?v:[]};
 function snapshotGame(){return {g:G.g,sel:G.sel,me:G.me,lvl:G.lvl,test:G.test,over:G.over,flip:G.flip,pm:G.pm,premove:G.premove,premoveSel:G.premoveSel,premoveSide:G.premoveSide,hint:G.hint,recordId:G.recordId}}
 function saveActiveGame(){if(mode==='play')modeGames.play=snapshotGame();else if(mode==='local')modeGames.local=snapshotGame()}
 function restoreGame(state){Object.assign(G,state);G.busy=false}
@@ -602,10 +604,17 @@ function finish(t){G.over=true;if(mode==='local'){if(localClock.interval)clearIn
 async function analyze(){if(!sf)return say('El test necesita Stockfish. '+('Motor: '+engName+(engErr?' · '+engErr:'')));
  const h=G.g.history({verbose:true}),n=h.filter(m=>m.color===G.me).length;if(n<20)return say('Muestra insuficiente: juega al menos 20 jugadas con '+(G.me==='b'?'negras':'blancas')+' y repite el test.');
  G.busy=true;const c=new Chess();let tot=0,k=0;
- for(const m of h){if(m.color===G.me){say('Analizando tus jugadas '+(k+1)+'/'+n+' con '+(G.me==='b'?'negras':'blancas')+'…');const s1=(await ask(c.fen(),'depth 8',20)).score;c.move(m.san);
-  const s2=c.isCheckmate()?1000:c.isDraw()?0:-(await ask(c.fen(),'depth 8',20)).score;tot+=Math.min(500,Math.max(0,s1-s2));k++}else c.move(m.san)}
- G.busy=false;const acpl=tot/k;
- const games=JSON.parse(localStorage.eloGames||'[]');games.push({date:Date.now(),acpl:Math.round(acpl),moves:k});localStorage.eloGames=JSON.stringify(games.slice(-8));
+ try{
+  for(const m of h){if(m.color===G.me){say('Analizando tus jugadas '+(k+1)+'/'+n+' con '+(G.me==='b'?'negras':'blancas')+'…');const s1=(await ask(c.fen(),'depth 8',20)).score;c.move(m.san);
+   const s2=c.isCheckmate()?1000:c.isDraw()?0:-(await ask(c.fen(),'depth 8',20)).score;tot+=Math.min(500,Math.max(0,s1-s2));k++}else c.move(m.san)}
+ }catch(e){
+  say('Error en el análisis: '+(e&&e.message?e.message:String(e)));
+  return;
+ }finally{
+  G.busy=false;
+ }
+ const acpl=tot/k;
+ const games=readArray('eloGames');games.push({date:Date.now(),acpl:Math.round(acpl),moves:k});localStorage.eloGames=JSON.stringify(games.slice(-8));
  const sample=games.slice(-5),avg=sample.reduce((a,x)=>a+x.acpl,0)/sample.length;
  // Modelo orientativo monotónico basado en pérdida media por jugada, no rating oficial.
  const estimate=Math.max(700,Math.min(2400,Math.round(2400-8*avg)));
@@ -621,7 +630,7 @@ function start(test){gameEpoch++;mode='play';tabs();G.g=new Chess();G.sel=null;G
  $('#un').disabled=test;$('#hn').disabled=test;render();say(test?'Test de nivel con '+(G.me==='b'?'negras':'blancas')+': juega tu mejor partida, sin deshacer. Al terminar, se mide tu Elo.':turnText());if(G.me==='b')engineTurn()}
 function tabs(){if(mode!==lastRenderedMode){if(lastRenderedMode==='theory'&&mode!=='theory'){T.session++;T.animating=false;T.guided=false;T.pickAlternative=false}if(!backNavigating&&mode!=='home')modeTrail.push(lastRenderedMode);lastRenderedMode=mode}const avatar=$('.coach-avatar');if(avatar){avatar.loading='eager';avatar.decoding='sync';if(avatar.getAttribute('src')!=='assets/coach.webp')avatar.src='assets/coach.webp';avatar.style.visibility='hidden';if(typeof avatar.decode==='function')avatar.decode().then(()=>{avatar.style.visibility='visible'}).catch(()=>{avatar.style.visibility='visible'});else avatar.style.visibility='visible'}$('#home').hidden=mode!=='home';$('#modeNav').hidden=mode==='home';$('#settings').hidden=mode!=='settings';$('#st').hidden=mode==='home'||mode==='settings';$('#pr').hidden=mode==='home';$('#board').hidden=mode==='home'||mode==='settings';$('#theoryNav').hidden=mode==='home'||mode!=='theory'||T.guided;$('#mv').hidden=mode!=='play'&&mode!=='local';$('#play').hidden=mode!=='play';$('#local').hidden=mode!=='local';$('#localClockControls').hidden=mode!=='local';$('#theory').hidden=mode!=='theory';$('#theoryNav').hidden=mode!=='theory'||T.guided;$('#train').hidden=mode!=='train';$('#records').hidden=mode!=='records';$('#coachPanel').hidden=mode!=='theory'&&mode!=='train'&&mode!=='records';$('#coachPanel').dataset.mode=mode;$('#chatPanel').hidden=(mode!=='play'&&mode!=='local')||!readOption('chat',false);const actions=$('#trainActions'),tools=$('#coachPanel .coach-tools');if(actions&&tools){if(mode==='train')tools.append(actions);else $('#train').append(actions)}$('#reviewResults').hidden=mode!=='play'&&mode!=='local';const moveReview=$('#move-review');if(moveReview)moveReview.hidden=mode!=='play'&&mode!=='local';$('#t1').className=mode==='play'?'on':'';$('#t3').className=mode==='local'?'on':'';$('#t2').className=mode==='theory'?'on':'';$('#t4').className=mode==='train'?'on':'';$('#t5').className=mode==='records'?'on':'';
  if(mode==='theory'){say('Teoría: avanza jugada por jugada.')}if(mode==='local')resumeLocalClock();else pauseLocalClock();renderLocalClock();render()}
-function progressText(){const done=JSON.parse(localStorage.chessLessonsDone||'[]');$('#courseProgress').textContent='Progreso del curso: '+done.length+' / '+L.length+' clases completadas'+(done.includes(T.lesson)?' · Esta clase está completada.':'');$('#markDone').textContent=done.includes(T.lesson)?'Clase completada ✓':'Marcar clase como completada'}
+function progressText(){const done=readArray('chessLessonsDone');$('#courseProgress').textContent='Progreso del curso: '+done.length+' / '+L.length+' clases completadas'+(done.includes(T.lesson)?' · Esta clase está completada.':'');$('#markDone').textContent=done.includes(T.lesson)?'Clase completada ✓':'Marcar clase como completada'}
 function showLesson(){
  const l=L[T.lesson],meta=PLAN_CLASS_META.find(x=>x.index===T.lesson);if(/Lucena/i.test(l[0]))$('#lessonSide').value='w';else if(/Philidor/i.test(l[0]))$('#lessonSide').value='b';else if(/Kasparov/i.test(l[0]))$('#lessonSide').value='w';progressText();$('#middlegamePlans').hidden=true;$('#plan').hidden=!!meta;$('#lesson').hidden=!!meta;$('#lessonStep').hidden=!!meta;
  if(meta){
@@ -960,7 +969,7 @@ function showLessonQuiz(){
  coachMessage('Pregunta del entrenador','Antes de completar la clase, quiero comprobar que entendiste su idea principal. Elige la respuesta correcta.','Evaluación de comprensión · sin límite de intentos');
 }
 function completeGuidedLesson(){
- const done=JSON.parse(localStorage.chessLessonsDone||'[]');if(!done.includes(T.lesson))done.push(T.lesson);localStorage.chessLessonsDone=JSON.stringify(done);progressText();render();
+ const done=readArray('chessLessonsDone');if(!done.includes(T.lesson))done.push(T.lesson);localStorage.chessLessonsDone=JSON.stringify(done);progressText();render();
  const stats=lessonStats(),rate=stats.decisions?Math.round(100*(stats.solid||0)/stats.decisions):0;
  coachMessage('¡Lección completada!','Has trabajado: '+L[T.lesson][2]+' Tu comprensión del concepto quedó registrada. '+(rate>=80?'Como tu rendimiento es sólido, las próximas clases propondrán decisiones más exigentes.':rate<45?'Seguiremos reforzando este concepto con más pistas y oportunidades de práctica.':'Continuaremos con dificultad gradual.')+' Idea clave: '+L[T.lesson][3],'Completada · '+done.length+' de '+L.length+' clases · comprensión '+(stats.quizCorrect||0)+'/'+(stats.quizTotal||0));
  $('#guidedNext').textContent=T.lesson<L.length-1?'Siguiente clase':'Repetir curso';
@@ -1062,7 +1071,7 @@ function openGuidedLesson(restart=false){
 $('#guidedStart').onclick=()=>openGuidedLesson(false);
 $('#guidedRetry').onclick=()=>openGuidedLesson(true);
 $('#guidedHint').onclick=()=>{if(mode!=='theory'){openGuidedLesson(false);return}guidedHint()};
-$('#guidedNext').onclick=()=>{if(mode!=='theory'){openGuidedLesson(false);return}guidedNext()};$('#markDone').onclick=()=>{const done=JSON.parse(localStorage.chessLessonsDone||'[]');if(!done.includes(T.lesson))done.push(T.lesson);localStorage.chessLessonsDone=JSON.stringify(done);progressText();say('Clase guardada como completada en este teléfono.')};
+$('#guidedNext').onclick=()=>{if(mode!=='theory'){openGuidedLesson(false);return}guidedNext()};$('#markDone').onclick=()=>{const done=readArray('chessLessonsDone');if(!done.includes(T.lesson))done.push(T.lesson);localStorage.chessLessonsDone=JSON.stringify(done);progressText();say('Clase guardada como completada en este teléfono.')};
 $('#homeTab').onclick=()=>{saveActiveGame();gameEpoch++;G.busy=false;modeTrail=[];lastRenderedMode='home';mode='home';A.review=null;backNavigating=true;tabs();backNavigating=false;say('Elige qué quieres hacer.');};
 function appBack(){if(mode==='home')return;if(mode==='records'&&!$('#recordDetail').hidden){A.previewFen=null;A.previewText='';A.previewSel=null;$('#recordDetail').hidden=true;$('#recordsList').hidden=false;$('#recordsBack').hidden=true;$('#recordPreviewNote').hidden=true;render();return}saveActiveGame();gameEpoch++;G.busy=false;G.premove=null;G.premoveSel=null;G.premoveSide=null;G.sel=null;G.pm=null;A.review=null;const previous=modeTrail.length?modeTrail.pop():'home';mode=previous;backNavigating=true;lastRenderedMode=previous;tabs();backNavigating=false;say(previous==='home'?'Volviste al inicio.':'Volviste a la pantalla anterior.');}
 window.history.pushState({chessApp:true},'','#app');
