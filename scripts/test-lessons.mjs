@@ -52,7 +52,7 @@ for (const [index, cut] of Object.entries(cutsSandbox.__lessonCuts)) {
     catch (error) { throw new Error('Línea temática inválida en ' + lessons[+index][0] + ' | ' + san + ': ' + error.message); }
   }
 }
-if (lessons.length !== 88) throw new Error('Se esperaban 88 lecciones (85 existentes + 3 nuevas sobre Kasparov–Topalov); encontradas: ' + lessons.length);
+if (lessons.length !== 91) throw new Error('Se esperaban 91 lecciones tras las ampliaciones del curso; encontradas: ' + lessons.length);
 for (let i = 36; i < 42; i++) {
   if (!lessons[i]?.[0]?.includes('PupiloChess') || !planSandbox.__planSetup.LESSON_STARTS[i])
     throw new Error('Falta una lección interactiva del video o su posición didáctica: índice ' + i);
